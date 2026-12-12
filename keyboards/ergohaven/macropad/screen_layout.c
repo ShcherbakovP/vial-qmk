@@ -9,7 +9,7 @@ LV_FONT_DECLARE(eh_font_montserrat_28);
 
 const char *default_layer_label(uint8_t layer) {
     static const char *PROGMEM default_layer_labels[] = {
-        "Numbers", "Navigation", "Mouse", "Media", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "CLAUDE", "1C", "SHCHERB",
+        "Numbers", "Navigation", "Mouse", "Media", "CS2", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "CLAUDE", "1C", "SHCHERB",
     };
     return default_layer_labels[layer];
 }
@@ -26,13 +26,37 @@ uint16_t get_encoder_keycode(int layer, int encoder, bool clockwise) {
     return keycode;
 }
 
+/* Counter-Strike 2 layer: show what the key does in the game instead of the keycode */
+#define LAYER_CS2 4
+
+static const char *cs2_key_label(uint16_t keycode) {
+    switch (keycode) {
+        case KC_F4: // rebuy
+            return "Закуп\nснова";
+        case KC_F13: // bound in macropad.cfg
+            return "Набор\nгранат";
+        case KC_6:
+            return "HE";
+        case KC_7:
+            return "Флеш";
+        case KC_8:
+            return "Дым";
+        case KC_9:
+            return "Ложн.";
+        case KC_0: // molotov or incendiary
+            return "Огонь";
+        default:
+            return NULL;
+    }
+}
+
 /* Screen layout */
 
 static lv_obj_t *screen_layout;
 
 #define NLABELS 15
 static lv_obj_t *key_labels[NLABELS];
-static uint16_t  label_kc[NLABELS];
+static uint32_t  label_id[NLABELS];
 static char      label_text[NLABELS][24];
 static lv_obj_t *label_layer;
 
@@ -77,7 +101,7 @@ void screen_layout_init(void) {
         lv_obj_set_style_text_font(key_labels[i], &eh_font_montserrat_20, LV_PART_MAIN);
         lv_obj_set_style_text_align(key_labels[i], LV_TEXT_ALIGN_CENTER, 0);
         lv_label_set_text_static(key_labels[i], "");
-        label_kc[i] = 0;
+        label_id[i] = 0;
 
         if (i >= 12) {
             lv_obj_set_style_border_opa(obj, 0, 0);
@@ -130,10 +154,13 @@ void screen_layout_housekeep(void) {
         keycode = get_encoder_keycode(layer, 0, false);
     else if (lbl_idx == 14)
         keycode = get_encoder_keycode(layer, 0, true);
-    if (keycode != label_kc[lbl_idx]) {
-        get_keycode_str(label_text[lbl_idx], keycode);
-        lv_label_set_text_static(key_labels[lbl_idx], label_text[lbl_idx]);
-        label_kc[lbl_idx] = keycode;
+    // same keycode has different labels on CS2 layer and on the others
+    uint32_t id = keycode | ((uint32_t)(layer == LAYER_CS2) << 16);
+    if (id != label_id[lbl_idx]) {
+        const char *cs2_label = layer == LAYER_CS2 ? cs2_key_label(keycode) : NULL;
+        if (cs2_label == NULL) get_keycode_str(label_text[lbl_idx], keycode);
+        lv_label_set_text_static(key_labels[lbl_idx], cs2_label ? cs2_label : label_text[lbl_idx]);
+        label_id[lbl_idx] = id;
         update_timer      = timer_read32();
     }
     lbl_idx += 1;
